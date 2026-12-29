@@ -1,0 +1,11 @@
+PASS required source files, README, requirements and .gitignore
+PASS all 7 required experimental PNGs open/verify
+PASS 19218/4118/4119 disjoint indices; data.py also checks content hashes
+PASS submission headers, 7172 IDs in exact template order, valid original labels (no 9)
+PASS 4 linear settings, 16 RBF settings, 3 MLP seeds; 52632 parameters each
+PASS 8 size rows, 32 shift rows (including clean baselines), 16 actual error examples
+PASS Python syntax compilation of all scripts
+PASS Git tracked files exclude raw data and checkpoints
+PENDING real Kaggle submission, student-ID leaderboard screenshot, score; not fabricated
+PENDING official tools/check_structure.py (not supplied in workspace); only above independent checks ran
+PENDING author's own course repository push, hw02-submit tag and LabTube registration
