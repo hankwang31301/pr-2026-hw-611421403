@@ -1,0 +1,10 @@
+data/
+checkpoints/
+__pycache__/
+*.py[cod]
+.venv/
+*.joblib
+*.pt
+*.pth
+results/*.npz
+results/*.npy
