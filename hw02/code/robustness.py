@@ -22,7 +22,7 @@ def shift(x,dy,dx):
     out[:,dst_y,dst_x]=a[:,src_y,src_x]
     return out.reshape(-1,784)
 
-def confusion_and_errors(x,y,te,pairs):
+def confusion_and_errors(x,y,te,pairs,shift_cases):
     mats=[confusion_matrix(y[te],pred,labels=np.arange(24)) for _,pred in pairs]
     vmax=max(m.max() for m in mats)
     fig,axs=plt.subplots(1,2,figsize=(13,5.8),layout="constrained")
@@ -34,28 +34,49 @@ def confusion_and_errors(x,y,te,pairs):
             ax.text(j,i,str(m[i,j]),ha="center",va="center",fontsize=5.4,color="white" if m[i,j]>.58*vmax else "black")
     fig.colorbar(im,ax=axs,label="Count (shared scale)",shrink=.83)
     fig.savefig(FIG/"confusion_matrices.png",dpi=200);plt.close(fig)
-    errors=[]
-    fig,axs=plt.subplots(2,8,figsize=(15,4.5),layout="constrained")
+    def rank_pairs(m):
+        rank=sorted(((int(m[i,j]+m[j,i]),i,j) for i in range(24) for j in range(i+1,24)),key=lambda v:(-v[0],v[1],v[2]))
+        return [q for q in rank if q[0]>0][:2]
+    errors=[]; example_records=[]
+    fig,axs=plt.subplots(2,8,figsize=(15,5),layout="constrained")
     for row,((name,pred),m) in enumerate(zip(pairs,mats)):
-        ranked=sorted(((int(m[i,j]+m[j,i]),i,j) for i in range(24) for j in range(i+1,24)),key=lambda v:(-v[0],v[1],v[2]))
-        ranked=[q for q in ranked if q[0]>0][:2]
-        for rank,(n,a,b) in enumerate(ranked,1):
-            errors.append({"model":name,"rank":rank,"class_a":NAMES[a],"class_b":NAMES[b],
-                "a_to_b":int(m[a,b]),"b_to_a":int(m[b,a]),"total":n})
+        ranked=rank_pairs(m)
+        # Supplement only when clean mistakes are insufficient: real shifted
+        # held-out mistakes, explicitly identified, never misrepresented as clean.
+        shifted=[c for c in shift_cases if c["model"]==name and c["pixels"]==3]
+        total_shift=sum((confusion_matrix(y[te],c["pred"],labels=np.arange(24)) for c in shifted),np.zeros((24,24),int))
+        ranked_shift=rank_pairs(total_shift)
+        for view,mat,ranking in [("clean",m,ranked),("shift3_all_directions",total_shift,ranked_shift)]:
+            for rank,(n,a,b) in enumerate(ranking,1):
+                errors.append({"model":name,"scope":view,"rank":rank,"class_a":NAMES[a],"class_b":NAMES[b],
+                    "a_to_b":int(mat[a,b]),"b_to_a":int(mat[b,a]),"total":n})
         bad=np.flatnonzero(pred!=y[te])
         prioritized=[]
         for _,a,b in ranked:
             candidates=[int(i) for i in bad if {int(y[te][i]),int(pred[i])}=={a,b}]
             prioritized.extend(candidates[:4])
         chosen=list(dict.fromkeys(prioritized+bad.tolist()))[:8]
+        examples=[(i,pred[i],x[te[i]],"clean") for i in chosen]
+        for case in shifted:
+            if len(examples)>=8:break
+            bad_shift=np.flatnonzero(case["pred"]!=y[te])
+            # Prefer highest ranked shifted pairs to support appearance analysis.
+            priority=[i for _,a,b in ranked_shift for i in bad_shift if {int(y[te][i]),int(case["pred"][i])}=={a,b}]
+            for i in list(dict.fromkeys(priority+bad_shift.tolist())):
+                if len(examples)>=8:break
+                if any(e[0]==i for e in examples):continue
+                examples.append((i,case["pred"][i],case["images"][i],f"{case['direction']} 3px"))
         for col,ax in enumerate(axs[row]):
             ax.axis("off")
-            if col>=len(chosen):continue
-            i=chosen[col];ax.imshow(x[te[i]].reshape(28,28),cmap="gray",vmin=0,vmax=255)
-            ax.set_title(f"{name}\nTrue {NAMES[y[te][i]]} | Pred {NAMES[pred[i]]}",fontsize=8)
-    fig.suptitle("Held-out misclassifications (prioritizing most-confused pairs)",fontsize=14)
+            if col>=len(examples):continue
+            i,p,image,scope=examples[col]
+            ax.imshow(image.reshape(28,28),cmap="gray",vmin=0,vmax=255)
+            ax.set_title(f"{name} | {scope}\nTrue {NAMES[y[te][i]]} / Pred {NAMES[p]}",fontsize=8)
+            example_records.append({"model":name,"scope":scope,"original_row_index":int(te[i]),"true":NAMES[y[te][i]],"pred":NAMES[p]})
+    fig.suptitle("Actual held-out errors | Shifted examples explicitly marked if clean errors are insufficient",fontsize=13)
     fig.savefig(FIG/"misclassified.png",dpi=170);plt.close(fig)
-    pd.DataFrame(errors,columns=["model","rank","class_a","class_b","a_to_b","b_to_a","total"]).to_csv(RES/"error_pairs.csv",index=False)
+    pd.DataFrame(errors,columns=["model","scope","rank","class_a","class_b","a_to_b","b_to_a","total"]).to_csv(RES/"error_pairs.csv",index=False)
+    pd.DataFrame(example_records,columns=["model","scope","original_row_index","true","pred"]).to_csv(RES/"error_examples.csv",index=False)
 
 def size_experiment(x,y,tr,va,te,lock):
     records=[]
@@ -84,16 +105,18 @@ def size_experiment(x,y,tr,va,te,lock):
     ax.legend();ax.grid(alpha=.25);fig.savefig(FIG/"data_size_curve.png",dpi=160);plt.close(fig)
 
 def shift_experiment(x,y,te,models,pca,pairs):
-    rows=[]
+    rows=[]; cases=[]
     for name,pr in pairs:
         clean=float(accuracy_score(y[te],pr))
         for d in DIRECTIONS:rows.append({"model":name,"direction":d,"pixels":0,"accuracy":clean})
     for d,(dy,dx) in DIRECTIONS.items():
         for px in (1,2,3):
-            v=transform(pca,shift(x[te],dy*px,dx*px))
+            images=shift(x[te],dy*px,dx*px)
+            v=transform(pca,images)
             for name,model in models:
                 p,_=timed_predict(model,v)
                 rows.append({"model":name,"direction":d,"pixels":px,"accuracy":float(accuracy_score(y[te],p))})
+                if px==3:cases.append({"model":name,"direction":d,"pixels":px,"pred":p,"images":images})
     df=pd.DataFrame(rows);df.to_csv(RES/"shift.csv",index=False)
     fig,axs=plt.subplots(2,2,figsize=(9,7),sharex=True,sharey=True,layout="constrained")
     for ax,d in zip(axs.flat,DIRECTIONS):
@@ -103,6 +126,7 @@ def shift_experiment(x,y,te,models,pca,pairs):
         ax.grid(alpha=.25);ax.legend(fontsize=8)
     fig.suptitle("Zero-padded translations | No retraining")
     fig.savefig(FIG/"shift_robustness.png",dpi=160);plt.close(fig)
+    return cases
 
 def main():
     x,y,tr,va,te=prepare()
@@ -113,12 +137,12 @@ def main():
     with np.load(RES/"heldout_predictions.npz") as old:
         assert np.array_equal(old["indices"],te)
         pairs=[("MLP",old[f"mlp_{lock['mlp_seed']}"].copy()),("SVM",old[lock["svm_kernel"]].copy())]
-    confusion_and_errors(x,y,te,pairs)
     info={"mlp_parameters":parameter_count(mlp),"svm_support_vectors":int(svm.support_.size),
         "svm_support_ratio":float(svm.support_.size/len(tr)),"svm_kernel":lock["svm_kernel"]}
     (RES/"model_size.json").write_text(json.dumps(info,indent=2))
     # Identical clean predictions are reused from train.py.
-    shift_experiment(x,y,te,[("MLP",mlp),("SVM",svm)],pca,pairs)
+    cases=shift_experiment(x,y,te,[("MLP",mlp),("SVM",svm)],pca,pairs)
+    confusion_and_errors(x,y,te,pairs,cases)
     size_experiment(x,y,tr,va,te,lock)
     print("Robustness completed.",flush=True)
 if __name__=="__main__":main()

@@ -1,0 +1,14 @@
+{
+  "SampleSubmission.csv": {
+    "bytes": 60483,
+    "sha256": "47e99e9bfe551c0547da5045cc17ca8c0ae0371363fabdab8ba80d664e52a02e"
+  },
+  "test_data.csv": {
+    "bytes": 21759098,
+    "sha256": "72dbd1045e22756134d2823e00182374b2d2a8f62ad1ccc4f699e12db5630f0a"
+  },
+  "train_data.csv": {
+    "bytes": 83281065,
+    "sha256": "4c2897f19fab2b0ae2a7e4fa82e969043315d9f3a1a9cc0948b576bf1189a7e5"
+  }
+}

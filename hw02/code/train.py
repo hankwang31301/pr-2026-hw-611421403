@@ -1,5 +1,5 @@
 """Tune exclusively with validation, lock selections, then evaluate held-out data."""
-import json, platform, os, time
+import json, platform, os, time, argparse
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -44,8 +44,11 @@ def grid_plot(rows,best):
     fig.savefig(FIG/"svm_grid.png",dpi=160);plt.close(fig)
 
 def main():
-    if (RES/"final_metrics.json").exists():
-        raise SystemExit("Final held-out metrics already exist. To reproduce from scratch, use a fresh copy without results/checkpoints. Do not retune on held-out outcomes.")
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--reproduce",action="store_true",help="Rerun the same predeclared experiment; never retune using held-out results.")
+    args=parser.parse_args()
+    if (RES/"final_metrics.json").exists() and not args.reproduce:
+        raise SystemExit("Final metrics exist. Use --reproduce for a faithful rerun of the fixed settings, not for held-out tuning.")
     x,y,tr,va,te=prepare()
     t=time.perf_counter(); pca=fit_pca(x[tr]); xtr=transform(pca,x[tr]); xv=transform(pca,x[va]); prep=time.perf_counter()-t
     joblib.dump(pca,CKPT/"pca.joblib")
