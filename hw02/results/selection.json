@@ -1,0 +1,26 @@
+{
+  "mlp_seed": 42,
+  "mlp_epoch": 4,
+  "mlp_val": 1.0,
+  "linear": {
+    "kernel": "linear",
+    "C": 1.0,
+    "gamma": "scale",
+    "val_acc": 1.0,
+    "train_sec": 3.7262290589999907,
+    "val_pred_sec": 0.5641160089999744,
+    "n_support": 3033
+  },
+  "rbf": {
+    "kernel": "rbf",
+    "C": 10.0,
+    "gamma": 0.01,
+    "val_acc": 1.0,
+    "train_sec": 3.8638544729999467,
+    "val_pred_sec": 1.9966291010000532,
+    "n_support": 5293
+  },
+  "svm_kernel": "linear",
+  "kaggle_model": "mlp",
+  "selection_rule": "Max validation accuracy; first config/epoch on tie; MLP if tied across families."
+}

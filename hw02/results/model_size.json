@@ -1,0 +1,6 @@
+{
+  "mlp_parameters": 52632,
+  "svm_support_vectors": 3033,
+  "svm_support_ratio": 0.15782079300655635,
+  "svm_kernel": "linear"
+}

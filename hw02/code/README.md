@@ -52,7 +52,7 @@ python hw02/code/report_results.py
 |---|---|
 | data.py | figures/samples.png、results/class_counts.csv、results/split_indices.npz |
 | train.py | figures/loss_curves.png、figures/svm_grid.png、results/accuracy.csv、results/svm_grid.csv、results/final_metrics.json、results/selection.json、results/heldout_predictions.npz、checkpoints/*.joblib |
-| robustness.py | figures/confusion_matrices.png、figures/data_size_curve.png、figures/shift_robustness.png、figures/misclassified.png、results/model_size.json、results/data_size.csv、results/shift.csv、results/error_pairs.csv、results/error_examples.csv |
+| robustness.py | figures/confusion_matrices.png、figures/data_size_curve.png、figures/shift_robustness.png、figures/misclassified.png、results/model_size.json、results/data_size.csv、results/shift.csv、results/error_pairs.csv、results/error_examples.csv，若其他候選存在乾淨錯誤另產生 figures/other_clean_errors.png、results/other_clean_errors.csv |
 | predict.py | submission.csv（與 SampleSubmission.csv 相同欄位與樣本順序，原始標籤） |
 | report_results.py | report.md §1、§3、§4 實驗結果，自動讀取真實結果檔，保留 §2 推導 |
 

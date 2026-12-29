@@ -57,15 +57,24 @@ def confusion_and_errors(x,y,te,pairs,shift_cases):
             prioritized.extend(candidates[:4])
         chosen=list(dict.fromkeys(prioritized+bad.tolist()))[:8]
         examples=[(i,pred[i],x[te[i]],"clean") for i in chosen]
+        # Aim for coverage of both ranked pairs and multiple directions.
+        for _,a,b in ranked_shift:
+            added=0
+            for case in shifted:
+                if len(examples)>=8 or added>=4:break
+                matches=np.flatnonzero((case["pred"]!=y[te]) &
+                    (((y[te]==a)&(case["pred"]==b))|((y[te]==b)&(case["pred"]==a))))
+                for i in matches:
+                    if any(e[0]==i for e in examples):continue
+                    examples.append((int(i),case["pred"][i],case["images"][i],f"{case['direction']} 3px"))
+                    added+=1
+                    break
         for case in shifted:
             if len(examples)>=8:break
-            bad_shift=np.flatnonzero(case["pred"]!=y[te])
-            # Prefer highest ranked shifted pairs to support appearance analysis.
-            priority=[i for _,a,b in ranked_shift for i in bad_shift if {int(y[te][i]),int(case["pred"][i])}=={a,b}]
-            for i in list(dict.fromkeys(priority+bad_shift.tolist())):
+            for i in np.flatnonzero(case["pred"]!=y[te]):
                 if len(examples)>=8:break
                 if any(e[0]==i for e in examples):continue
-                examples.append((i,case["pred"][i],case["images"][i],f"{case['direction']} 3px"))
+                examples.append((int(i),case["pred"][i],case["images"][i],f"{case['direction']} 3px"))
         for col,ax in enumerate(axs[row]):
             ax.axis("off")
             if col>=len(examples):continue
@@ -77,6 +86,27 @@ def confusion_and_errors(x,y,te,pairs,shift_cases):
     fig.savefig(FIG/"misclassified.png",dpi=170);plt.close(fig)
     pd.DataFrame(errors,columns=["model","scope","rank","class_a","class_b","a_to_b","b_to_a","total"]).to_csv(RES/"error_pairs.csv",index=False)
     pd.DataFrame(example_records,columns=["model","scope","original_row_index","true","pred"]).to_csv(RES/"error_examples.csv",index=False)
+
+def other_clean_errors(x,y,te,lock):
+    """Show actual errors of nonrepresentative, previously evaluated candidates."""
+    records=[]; panels=[]
+    with np.load(RES/"heldout_predictions.npz") as old:
+        for key in ("mlp_42","mlp_43","mlp_44","linear","rbf"):
+            if key in (f"mlp_{lock['mlp_seed']}",lock["svm_kernel"]):continue
+            pred=old[key]
+            for i in np.flatnonzero(pred!=y[te]):
+                records.append({"candidate":key,"original_row_index":int(te[i]),"true":NAMES[y[te[i]]],"pred":NAMES[pred[i]]})
+                if len(panels)<12:panels.append((key,int(i),int(pred[i])))
+    pd.DataFrame(records,columns=["candidate","original_row_index","true","pred"]).to_csv(RES/"other_clean_errors.csv",index=False)
+    if not panels:return
+    fig,axs=plt.subplots(1,len(panels),figsize=(2.5*len(panels),3),squeeze=False,layout="constrained")
+    for ax,(key,i,p) in zip(axs[0],panels):
+        ax.imshow(x[te[i]].reshape(28,28),cmap="gray",vmin=0,vmax=255)
+        ax.set_title(f"{key} | clean\nTrue {NAMES[y[te[i]]]} / Pred {NAMES[p]}")
+        ax.axis("off")
+    fig.suptitle("Clean errors in non-selected candidates")
+    fig.savefig(FIG/"other_clean_errors.png",dpi=160);plt.close(fig)
+
 
 def size_experiment(x,y,tr,va,te,lock):
     records=[]
@@ -143,6 +173,7 @@ def main():
     # Identical clean predictions are reused from train.py.
     cases=shift_experiment(x,y,te,[("MLP",mlp),("SVM",svm)],pca,pairs)
     confusion_and_errors(x,y,te,pairs,cases)
+    other_clean_errors(x,y,te,lock)
     size_experiment(x,y,tr,va,te,lock)
     print("Robustness completed.",flush=True)
 if __name__=="__main__":main()

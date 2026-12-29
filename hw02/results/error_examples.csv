@@ -1,0 +1,17 @@
+model,scope,original_row_index,true,pred
+MLP,up 3px,3112,K,Y
+MLP,down 3px,18940,Y,K
+MLP,left 3px,6451,K,Y
+MLP,right 3px,13229,K,Y
+MLP,up 3px,11716,R,Y
+MLP,down 3px,5272,Y,R
+MLP,left 3px,878,R,Y
+MLP,right 3px,23580,R,Y
+SVM,up 3px,22978,K,Y
+SVM,down 3px,18863,Y,K
+SVM,left 3px,9107,K,Y
+SVM,right 3px,13229,K,Y
+SVM,down 3px,4929,L,R
+SVM,left 3px,11716,R,L
+SVM,right 3px,1141,L,R
+SVM,up 3px,9680,F,T

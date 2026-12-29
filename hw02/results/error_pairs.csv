@@ -1,0 +1,5 @@
+model,scope,rank,class_a,class_b,a_to_b,b_to_a,total
+MLP,shift3_all_directions,1,K,Y,177,100,277
+MLP,shift3_all_directions,2,R,Y,212,43,255
+SVM,shift3_all_directions,1,K,Y,96,129,225
+SVM,shift3_all_directions,2,L,R,103,110,213
